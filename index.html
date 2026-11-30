@@ -68,7 +68,7 @@ button:disabled{opacity:.35}
 </div>
 <textarea id="txt" rows="1" placeholder="Escribe…"></textarea>
 <div id="panel">
-  <header><h1>Mis apuntes</h1><button id="bNew">+ Nuevo</button><button id="bClose">Cerrar</button></header>
+  <header><h1>Mis apuntes</h1><button id="bNew">+ Nuevo</button><button id="bBak">Copia</button><button id="bImp">Importar</button><input type="file" id="fImp" accept=".json,application/json" hidden><button id="bClose">Cerrar</button></header>
   <div id="list"></div>
 </div>
 <div id="toast"></div>
@@ -196,6 +196,11 @@ async function showList(){const l=$('#list');const all=(await dbAll()).sort((a,b
     const x=document.createElement('button');x.className='x';x.textContent='🗑';x.onclick=async()=>{if(!confirm('¿Borrar "'+n.name+'"?'))return;await dbDel(n.id);if(note&&note.id===n.id){note=null;const rest=await dbAll();await openNote(rest[0]||newNote())}showList()};
     d.append(b,x);l.append(d)}}
 $('#bNotes').onclick=async()=>{await saveNow();await showList();$('#panel').classList.add('show')};
+
+$('#bBak').onclick=async()=>{await saveNow();const all=await dbAll();const data=JSON.stringify({app:'pizarra',v:1,exported:new Date().toISOString(),notes:all});const name='pizarra-copia-'+new Date().toISOString().slice(0,10)+'.json';const b=new Blob([data],{type:'application/json'});const f=new File([b],name,{type:'application/json'});
+  if(navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f]}).catch(()=>{});else{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click();toast('Copia guardada')}};
+$('#bImp').onclick=()=>$('#fImp').click();
+$('#fImp').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const d=JSON.parse(await f.text());if(!d||d.app!=='pizarra'||!Array.isArray(d.notes))throw 0;const have=new Set((await dbAll()).map(n=>n.id));let k=0;for(const n of d.notes){if(!n||typeof n.id!=='string'||!Array.isArray(n.objs))continue;if(have.has(n.id)){const old=(await dbAll()).find(x=>x.id===n.id);if(old&&(old.updated||0)>=(n.updated||0))continue}await dbPut(n);k++}await showList();toast(k+' apuntes importados')}catch(x){toast('Archivo no válido')}};
 $('#bClose').onclick=()=>$('#panel').classList.remove('show');
 $('#bNew').onclick=async()=>{const n=newNote();await dbPut(n);$('#panel').classList.remove('show');await openNote(n)};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)saveNow()});addEventListener('pagehide',saveNow);
